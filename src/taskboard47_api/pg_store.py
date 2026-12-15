@@ -57,7 +57,8 @@ class PostgresTaskStore:
                     "RETURNING id, title, due_date",
                     (data.title, data.due_date),
                 ).fetchone()
-            assert row is not None
+            if row is None:
+                raise RuntimeError("INSERT ... RETURNING returned no row")
             return Task(id=row[0], title=row[1], due_date=row[2])
 
         return self._call("add", run)
