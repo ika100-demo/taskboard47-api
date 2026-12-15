@@ -1,0 +1,85 @@
+"""Unit tests for the tasks module (store, models, router)."""
+
+from __future__ import annotations
+
+from datetime import date
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from taskboard47_api.tasks import (
+    TaskCreate,
+    TaskStore,
+    _parse_iso_date,
+    get_task_store,
+    router,
+)
+
+
+def test_ids_unique_and_ordered() -> None:
+    store = TaskStore()
+    tasks = [store.add(TaskCreate(title=f"t{i}")) for i in range(3)]
+    assert [t.id for t in tasks] == [1, 2, 3]
+    assert [t.title for t in store.list()] == ["t0", "t1", "t2"]
+
+
+def test_list_returns_copy() -> None:
+    store = TaskStore()
+    store.add(TaskCreate(title="a"))
+    store.list().clear()
+    assert len(store.list()) == 1
+
+
+def test_title_stripped_and_limits() -> None:
+    assert TaskCreate(title="  hi  ").title == "hi"
+    assert len(TaskCreate(title="x" * 200).title) == 200
+    for bad in ("", "   ", "x" * 201):
+        with pytest.raises(ValidationError):
+            TaskCreate(title=bad)
+    with pytest.raises(ValidationError):
+        TaskCreate(title=5)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("value", [None, "2027-01-31"])
+def test_parse_iso_date_accepts(value: str | None) -> None:
+    expected = None if value is None else date(2027, 1, 31)
+    assert _parse_iso_date(value) == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["31.01.2027", "2027-02-30", "tomorrow", "20270131", "2027-01-31T00:00:00", 20270131],
+)
+def test_parse_iso_date_rejects(value: object) -> None:
+    with pytest.raises(ValueError):
+        _parse_iso_date(value)
+
+
+def _client(store: TaskStore) -> TestClient:
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_task_store] = lambda: store
+    return TestClient(app)
+
+
+def test_router_create_and_list() -> None:
+    client = _client(TaskStore())
+    assert client.get("/tasks").json() == []
+    r = client.post("/tasks", json={"title": "Buy milk", "due_date": "2027-01-31"})
+    assert r.status_code == 201
+    assert r.json() == {"id": 1, "title": "Buy milk", "due_date": "2027-01-31"}
+    assert client.get("/tasks").json() == [r.json()]
+
+
+def test_router_rejects_invalid_and_stores_nothing() -> None:
+    store = TaskStore()
+    client = _client(store)
+    r = client.post("/tasks", json={"title": " "})
+    assert r.status_code == 422
+    assert r.json()["detail"][0]["loc"][-1] == "title"
+    r = client.post("/tasks", json={"title": "a", "due_date": "2027-02-30"})
+    assert r.status_code == 422
+    assert r.json()["detail"][0]["loc"][-1] == "due_date"
+    assert store.list() == []
