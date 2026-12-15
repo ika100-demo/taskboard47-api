@@ -1,0 +1,62 @@
+{
+  "commit": "a0e8aa7b72d7ffbb687213c11101efa0bb3a520a",
+  "errors": {
+    "body": {
+      "field": "loc",
+      "list": "detail",
+      "message": "msg",
+      "rule": "type"
+    },
+    "status": 422,
+    "unlisted": {
+      "message": "The task could not be saved. Please try again."
+    }
+  },
+  "gitops_app": "ika100-demo/taskboard47-gitops",
+  "plan_id": "001-persistent-tasks-in-postgres-with-a-web",
+  "repo": "taskboard47-api",
+  "rules": [
+    {
+      "code": "string_too_long",
+      "consumers": [
+        "taskboard47-web"
+      ],
+      "endpoint": "POST /tasks",
+      "field": "title",
+      "id": "title-max",
+      "kind": "max_length",
+      "provider": "taskboard47-api",
+      "role": "provider",
+      "status": 422,
+      "value": 200
+    },
+    {
+      "code": "string_too_short",
+      "consumers": [
+        "taskboard47-web"
+      ],
+      "endpoint": "POST /tasks",
+      "field": "title",
+      "id": "title-min",
+      "kind": "min_length",
+      "provider": "taskboard47-api",
+      "role": "provider",
+      "status": 422,
+      "value": 1
+    },
+    {
+      "code": "missing",
+      "consumers": [
+        "taskboard47-web"
+      ],
+      "endpoint": "POST /tasks",
+      "field": "title",
+      "id": "title-required",
+      "kind": "required",
+      "provider": "taskboard47-api",
+      "role": "provider",
+      "status": 422,
+      "value": true
+    }
+  ]
+}

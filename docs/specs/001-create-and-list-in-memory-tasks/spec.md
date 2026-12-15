@@ -23,10 +23,10 @@ As a taskboard user, I want to list all tasks I created, so that I can see every
 - **AC-001.1** Given the service is running, when a client sends `POST /tasks` with `{"title": "Buy milk", "due_date": "2027-01-31"}`, then it answers 201 with a JSON object holding a server-assigned `id`, `"title": "Buy milk"` and `"due_date": "2027-01-31"`. (smoke)
 - **AC-001.2** Given the service is running, when a client sends `POST /tasks` with only `{"title": "Call Bob"}` (or with `"due_date": null`), then it answers 201 with the new task, whose `due_date` is `null`.
 - **AC-001.3** Given tasks were created, when a client sends `GET /tasks`, then it answers 200 with a JSON array holding every created task (`id`, `title`, `due_date`) exactly once, in the order they were created, and each `id` is different from every other. (smoke)
-- **AC-001.4** Given no task was created since the service started, when a client sends `GET /tasks`, then it answers 200 with an empty JSON array `[]`.
+- ~~**AC-001.4**~~ superseded by AC-002.5 on 2026-12-15: Given no task was created since the service started, when a client sends `GET /tasks`, then it answers 200 with an empty JSON array `[]`.
 - **AC-001.5** Given the service is running, when a client sends `POST /tasks` with the `title` missing, not a string, empty, only whitespace, or longer than 200 characters, then it answers 422 with an error naming the field `title`, and a following `GET /tasks` does not contain a new task.
 - **AC-001.6** Given the service is running, when a client sends `POST /tasks` with a `due_date` that is not a calendar date in the form `YYYY-MM-DD` (such as `"31.01.2027"`, `"2027-02-30"` or `"tomorrow"`), then it answers 422 with an error naming the field `due_date`, and a following `GET /tasks` does not contain a new task.
-- **AC-001.7** Given tasks were created, when the service restarts, then `GET /tasks` answers 200 with `[]`.
+- ~~**AC-001.7**~~ superseded by AC-002.1 on 2026-12-15: Given tasks were created, when the service restarts, then `GET /tasks` answers 200 with `[]`.
 
 ## Non-goals
 
@@ -60,3 +60,5 @@ As a taskboard user, I want to list all tasks I created, so that I can see every
 - 2026-12-15 approved
 - 2026-12-15 building
 - 2026-12-15 done
+- 2026-12-15 AC-001.7 superseded by AC-002.1
+- 2026-12-15 AC-001.4 superseded by AC-002.5

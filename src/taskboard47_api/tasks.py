@@ -1,42 +1,38 @@
-"""Tasks feature: models, in-memory store and router."""
+"""Tasks feature: in-memory store and router."""
 
 from __future__ import annotations
 
-import re
+import functools
+import os
 import threading
-from datetime import date
 from typing import Annotated
 
 import structlog
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel, BeforeValidator, StringConstraints
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse
+
+from taskboard47_api.pg_store import PostgresTaskStore
+from taskboard47_api.task_models import (
+    DatabaseUnavailable,
+    Task,
+    TaskCreate,
+    TaskRepository,
+    _parse_iso_date,
+)
+
+__all__ = [
+    "DatabaseUnavailable",
+    "Task",
+    "TaskCreate",
+    "TaskRepository",
+    "TaskStore",
+    "_parse_iso_date",
+    "database_unavailable_handler",
+    "get_task_store",
+    "router",
+]
 
 logger = structlog.get_logger(__name__)
-
-_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-
-
-def _parse_iso_date(value: object) -> object:
-    """Accept None or a YYYY-MM-DD string; reject everything else."""
-    if value is None:
-        return None
-    if isinstance(value, str) and _ISO_DATE.match(value):
-        return date.fromisoformat(value)
-    raise ValueError("due_date must be a calendar date in the form YYYY-MM-DD")
-
-
-class TaskCreate(BaseModel):
-    title: Annotated[
-        str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
-    ]
-    due_date: Annotated[date | None, BeforeValidator(_parse_iso_date)] = None
-
-
-class Task(BaseModel):
-    id: int
-    title: str
-    due_date: date | None
 
 
 class TaskStore:
@@ -58,24 +54,36 @@ class TaskStore:
         with self._lock:
             return self._tasks.copy()
 
+    def ping(self) -> None:
+        return None
 
-_store = TaskStore()
+
+@functools.cache
+def _postgres_store() -> PostgresTaskStore:
+    return PostgresTaskStore(os.environ.get("DATABASE_URL"))
 
 
-def get_task_store() -> TaskStore:
-    return _store
+def get_task_store() -> PostgresTaskStore:
+    """Process-wide Postgres store, created lazily (never connects here)."""
+    return _postgres_store()
+
+
+async def database_unavailable_handler(request: Request, exc: DatabaseUnavailable) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": "database unavailable"})
 
 
 router = APIRouter(tags=["tasks"])
 
 
 @router.post("/tasks", status_code=201, response_model=Task)
-def create_task(data: TaskCreate, store: Annotated[TaskStore, Depends(get_task_store)]) -> Task:
+def create_task(
+    data: TaskCreate, store: Annotated[TaskRepository, Depends(get_task_store)]
+) -> Task:
     task = store.add(data)
     logger.info("task_created", task_id=task.id)
     return task
 
 
 @router.get("/tasks", response_model=list[Task])
-def list_tasks(store: Annotated[TaskStore, Depends(get_task_store)]) -> list[Task]:
+def list_tasks(store: Annotated[TaskRepository, Depends(get_task_store)]) -> list[Task]:
     return store.list()

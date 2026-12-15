@@ -10,9 +10,12 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from taskboard47_api.tasks import (
+    DatabaseUnavailable,
+    Task,
     TaskCreate,
     TaskStore,
     _parse_iso_date,
+    database_unavailable_handler,
     get_task_store,
     router,
 )
@@ -83,3 +86,53 @@ def test_router_rejects_invalid_and_stores_nothing() -> None:
     assert r.status_code == 422
     assert r.json()["detail"][0]["loc"][-1] == "due_date"
     assert store.list() == []
+
+
+class _DownStore:
+    def add(self, data: TaskCreate) -> Task:
+        raise DatabaseUnavailable("down")
+
+    def list(self) -> list[Task]:
+        raise DatabaseUnavailable("down")
+
+    def ping(self) -> None:
+        raise DatabaseUnavailable("down")
+
+
+def _down_client() -> TestClient:
+    app = FastAPI()
+    app.include_router(router)
+    app.add_exception_handler(DatabaseUnavailable, database_unavailable_handler)  # type: ignore[arg-type]
+    app.dependency_overrides[get_task_store] = lambda: _DownStore()
+    return TestClient(app)
+
+
+def test_unavailable_store_answers_503() -> None:
+    client = _down_client()
+    for response in (client.get("/tasks"), client.post("/tasks", json={"title": "a"})):
+        assert response.status_code == 503
+        assert response.json() == {"detail": "database unavailable"}
+
+
+def test_validation_happens_before_store_access() -> None:
+    r = _down_client().post("/tasks", json={"title": " "})
+    assert r.status_code == 422
+    assert r.json()["detail"][0]["loc"][-1] == "title"
+
+
+def test_in_memory_ping_returns_none() -> None:
+    assert TaskStore().ping() is None
+
+
+def test_default_store_is_one_postgres_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    from taskboard47_api.pg_store import PostgresTaskStore
+    from taskboard47_api.tasks import _postgres_store
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://localhost:1/none")
+    _postgres_store.cache_clear()
+    try:
+        first = get_task_store()
+        assert isinstance(first, PostgresTaskStore)
+        assert get_task_store() is first
+    finally:
+        _postgres_store.cache_clear()
