@@ -17,6 +17,7 @@ tasks:
     covers: [AC-002.3, AC-002.4, AC-002.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Add PostgresTaskStore and the test Postgres fixtures
     files: [src/taskboard47_api/pg_store.py, tests/test_pg_store.py, tests/conftest.py, docs/project-notes.md]
