@@ -10,6 +10,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Extract task models, add TaskRepository protocol and DatabaseUnavailable handling
     files: [src/taskboard47_api/task_models.py, src/taskboard47_api/tasks.py, tests/test_task_store.py]
