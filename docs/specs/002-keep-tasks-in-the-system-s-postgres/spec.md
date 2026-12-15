@@ -1,7 +1,7 @@
 ---
 spec_id: 002-keep-tasks-in-the-system-s-postgres
 title: Keep tasks in the system's Postgres database
-status: building
+status: done
 priority: P1
 shape: service-python
 parent: ika100-demo/taskboard47-gitops:001-persistent-tasks-in-postgres-with-a-web
@@ -160,3 +160,4 @@ instances start at once. Creation order is ascending id. Tasks held in memory at
 - 2026-12-15 created from the system plan, with its criteria (spec 147)
 - 2026-12-15 approved
 - 2026-12-15 building
+- 2026-12-15 done
