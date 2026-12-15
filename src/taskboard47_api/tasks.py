@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import functools
+import os
 import threading
 from typing import Annotated
 
@@ -9,6 +11,7 @@ import structlog
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
+from taskboard47_api.pg_store import PostgresTaskStore
 from taskboard47_api.task_models import (
     DatabaseUnavailable,
     Task,
@@ -55,11 +58,14 @@ class TaskStore:
         return None
 
 
-_store = TaskStore()
+@functools.cache
+def _postgres_store() -> PostgresTaskStore:
+    return PostgresTaskStore(os.environ.get("DATABASE_URL"))
 
 
-def get_task_store() -> TaskStore:
-    return _store
+def get_task_store() -> PostgresTaskStore:
+    """Process-wide Postgres store, created lazily (never connects here)."""
+    return _postgres_store()
 
 
 async def database_unavailable_handler(request: Request, exc: DatabaseUnavailable) -> JSONResponse:

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import os
+from typing import Annotated
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.responses import Response
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
@@ -13,6 +14,12 @@ from pydantic import BaseModel
 from . import __version__
 from .logging_config import configure_logging
 from .metrics import MetricsMiddleware
+from .tasks import (
+    DatabaseUnavailable,
+    TaskRepository,
+    database_unavailable_handler,
+    get_task_store,
+)
 from .tasks import router as tasks_router
 from .tracing import configure_tracing, tracing_enabled
 
@@ -23,6 +30,7 @@ if tracing_enabled():
 app = FastAPI(title="taskboard47-api", version=__version__)
 app.add_middleware(MetricsMiddleware)
 app.include_router(tasks_router)
+app.add_exception_handler(DatabaseUnavailable, database_unavailable_handler)  # type: ignore[arg-type]
 if tracing_enabled():
     FastAPIInstrumentor.instrument_app(app)
 
@@ -38,8 +46,9 @@ def health() -> HealthResponse:
 
 
 @app.get("/ready", response_model=HealthResponse)
-def ready() -> HealthResponse:
-    """Readiness probe — returns 200 when the service is ready to accept traffic."""
+def ready(store: Annotated[TaskRepository, Depends(get_task_store)]) -> HealthResponse:
+    """Readiness probe — 200 when the database answers, 503 otherwise."""
+    store.ping()
     return HealthResponse(status="ready")
 
 

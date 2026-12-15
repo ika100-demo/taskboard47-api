@@ -122,3 +122,17 @@ def test_validation_happens_before_store_access() -> None:
 
 def test_in_memory_ping_returns_none() -> None:
     assert TaskStore().ping() is None
+
+
+def test_default_store_is_one_postgres_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    from taskboard47_api.pg_store import PostgresTaskStore
+    from taskboard47_api.tasks import _postgres_store
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://localhost:1/none")
+    _postgres_store.cache_clear()
+    try:
+        first = get_task_store()
+        assert isinstance(first, PostgresTaskStore)
+        assert get_task_store() is first
+    finally:
+        _postgres_store.cache_clear()

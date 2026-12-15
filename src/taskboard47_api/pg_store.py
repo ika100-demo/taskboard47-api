@@ -96,6 +96,8 @@ class PostgresTaskStore:
                 conn.close()
         except (psycopg.OperationalError, psycopg.InterfaceError) as exc:
             logger.warning("database_unavailable", operation=operation, error=type(exc).__name__)
+            with self._schema_lock:
+                self._schema_ready = False
             raise DatabaseUnavailable("database unavailable") from exc
 
     def _ensure_schema(self, conn: psycopg.Connection) -> None:
