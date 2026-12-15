@@ -24,6 +24,7 @@ tasks:
     covers: [AC-002.1, AC-002.2, AC-002.3, AC-002.5, AC-002.6, AC-002.7]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
   - id: t4
     title: Wire the Postgres store into the app and the readiness check
     files: [src/taskboard47_api/tasks.py, src/taskboard47_api/main.py, tests/test_task_store.py, docs/env-vars.md]
