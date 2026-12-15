@@ -226,9 +226,14 @@ def test_table_created_on_first_connection_after_outage(postgres_url, proxy):  #
 def test_table_recreated_if_missing_after_outage(postgres_url, proxy):  # AC-002.7
     import psycopg
 
-    with psycopg.connect(postgres_url, autocommit=True) as conn:
-        conn.execute("DROP TABLE IF EXISTS tasks")
     c = _use(_store(proxy.url))
+    assert c.get("/ready").status_code == 200  # the store creates the table
+    with psycopg.connect(postgres_url, autocommit=True) as conn:
+        row = conn.execute("SELECT to_regclass('public.tasks')").fetchone()
+        assert row is not None and row[0] is not None
+        conn.execute("DROP TABLE tasks")
+        row = conn.execute("SELECT to_regclass('public.tasks')").fetchone()
+        assert row is not None and row[0] is None
     proxy.cut()
     assert c.get("/ready").status_code == 503
     proxy.restore()
@@ -236,3 +241,4 @@ def test_table_recreated_if_missing_after_outage(postgres_url, proxy):  # AC-002
     with psycopg.connect(postgres_url) as conn:
         row = conn.execute("SELECT to_regclass('public.tasks')").fetchone()
     assert row is not None and row[0] is not None
+    assert c.get("/tasks").json() == []
